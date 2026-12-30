@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Justice Junction: Contract Law Game</title>
+<meta name="description" content="Three stages of contract law questions. Beat the clock and win a certificate.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap');
+body{margin:0;background:#ffefc7;color:#222;font:20px/1.4 'Patrick Hand',cursive}
+main{max-width:30rem;margin:auto;padding:12px;text-align:center}
+h1{margin:4px;font-size:2.2rem;transform:rotate(-2deg)}
+h2,p{margin:8px 0}
+.scene{height:170px;border:3px solid #222;border-radius:18px;display:flex;justify-content:center;align-items:flex-end;background:#a9dcf5;overflow:hidden}
+.s1{background:#ffd29d}.s2{background:#cdb8e8}
+svg{width:130px;animation:bob 1.6s ease-in-out infinite}
+.eye{animation:blink 3s infinite;transform-origin:center 48px}
+.talk{animation:talk .4s 6;transform-origin:center 66px}
+.shake{animation:shake .3s 3}.jump{animation:jump .5s 2}
+.card,button,input{font:inherit;color:#222;background:#fff;border:3px solid #222;border-radius:14px;box-shadow:4px 4px 0 #222}
+.card{padding:12px;margin:14px 0}
+button,input{box-sizing:border-box;width:100%;padding:11px;margin-top:12px}
+button:active{transform:translate(4px,4px);box-shadow:none}
+.good{background:#b9f2a6}.bad{background:#ffb3b3}
+#time{height:10px;background:#e4572e;border-radius:9px;margin-top:8px}
+footer{font-size:1rem;margin-top:18px}
+@keyframes bob{50%{transform:translateY(6px)}}
+@keyframes blink{95%{transform:scaleY(.1)}}
+@keyframes talk{50%{transform:scaleY(2.5)}}
+@keyframes shake{50%{transform:translateX(14px)}}
+@keyframes jump{50%{transform:translateY(-30px)}}
+</style>
+</head>
+<body>
+<main>
+<h1>⚖️ Justice Junction</h1>
+<div id="app"></div>
+<footer></footer>
+</main>
+<script>
+const MAKER="Mehanth Krishna";
+// name, skin, hair, shirt
+const WHO=[["Shopkeeper Selvam","#c98d5f","#222","#2e8b57"],["Advocate Meera","#e0a878","#3b1f14","#7b3fa0"],["Judge Iyer","#b97a50","#ddd","#222"]];
+const STAGES=["Market Street","Lawyer’s Office","High Court"];
+// question | right | wrong | reason
+const Q=[[
+"I kept a ₹500 tag on a bag. Must I sell it to you?|No, it only invites offers|Yes, the tag is my offer|Boots case: a display is an invitation to offer.",
+"You returned my lost dog without knowing of my reward. Can you claim it?|No|Yes|Lalman Shukla: you cannot accept an unknown offer.",
+"“Reply or I’ll take it as yes.” You stay silent. Contract?|No contract|Contract made|Felthouse v Bindley: silence is not acceptance.",
+"I offer ₹1,000, you say ₹900. Is my first offer alive?|No, it is rejected|Yes, it stays open|Hyde v Wrench: a counter-offer rejects the offer.",
+"I only tell you my lowest price. Is that an offer?|No|Yes|Harvey v Facey: stating a price is not an offer.",
+"An ad promises £100 and deposits money to prove it. What is it?|A general offer|Mere sales talk|Carlill v Carbolic Smoke Ball Co.",
+"You post your acceptance. When is the proposer bound?|When you post it|When it is read|Section 4.",
+"You posted a yes. Can you still cancel by phone before it arrives?|Yes|No|Section 5: the acceptor may revoke until it reaches the proposer.",
+"At my auction, who makes the offer?|The bidder|The auctioneer|A bid is an offer; the fall of the hammer accepts it.",
+"I die, and you know it before accepting. Can you still accept?|No|Yes|Section 6(4): the offer is revoked."
+],[
+"A 16-year-old signs a loan agreement. It is…|Void|Valid|Mohori Bibee v Dharmodas Ghose.",
+"You supply food a minor truly needs. Can you be paid?|Yes, from the minor’s property|No, never|Section 68: necessaries.",
+"“Sign or I’ll hurt you.” This is…|Coercion|Undue influence|Sections 15 and 19: voidable.",
+"A guru uses his hold over a follower to get property.|Undue influence|Coercion|Section 16.",
+"A seller knowingly lies about a bike’s mileage.|Fraud|Mistake|Section 17.",
+"A seller states something false but truly believes it.|Misrepresentation|Fraud|Section 18.",
+"Both of us think the goods exist, but they were destroyed.|Void|Voidable|Section 20: mutual mistake of fact.",
+"You signed because you misunderstood Indian law. Can you cancel?|No|Yes|Section 21.",
+"You helped me earlier at my request. I now promise payment.|Valid consideration|No consideration|Section 2(d) allows past consideration.",
+"I freely sell a ₹10,000 phone for ₹100. Void for low price?|No|Yes|Section 25, Explanation 2."
+],[
+"“Never work for anyone else in your life.”|Void|Valid|Section 27: restraint of trade.",
+"An adult promises never to marry, for money.|Void|Valid|Section 26.",
+"We bet ₹1,000 on a cricket match.|Void|Enforceable|Section 30: wagers.",
+"We agree to smuggle gold and share profit.|Void|Valid|Section 23: unlawful object.",
+"A father’s written, registered gift promise made out of love.|Valid without consideration|Void|Section 25(1).",
+"The hired hall burns down before the show.|Contract becomes void|Owner must still perform|Section 56: impossibility.",
+"Can you claim a remote loss nobody could foresee?|No|Yes|Hadley v Baxendale; Section 73.",
+"The contract fixes a huge penalty. What can the court give?|Reasonable compensation|Always the full penalty|Section 74: up to the sum named.",
+"I refuse to deliver a one-of-a-kind painting. Best remedy?|Specific performance|Only an apology|Specific Relief Act.",
+"I say today I won’t perform next month. Can you sue now?|Yes|No, wait till next month|Section 39: anticipatory breach."
+]];
+Q[1].length=8;Q[2].splice(1,4);
+const need=()=>Math.ceil(Q[s].length*.6);
+const app=document.getElementById('app');
+document.querySelector('footer').textContent='✏️ Designed by '+MAKER;
+let player,s,n,score,right,streak,timer,left;
+const man=([,skin,hair,shirt],judge)=>`<svg viewBox="0 0 100 130"><path d="M10 130Q15 80 50 80T90 130Z" fill="${shirt}" stroke="#222" stroke-width="3"/><circle cx="50" cy="50" r="30" fill="${skin}" stroke="#222" stroke-width="3"/><path d="M20 48Q18 14 50 18T80 48Q65 28 20 48" fill="${hair}" stroke="#222" stroke-width="2"/><g class="eye"><circle cx="40" cy="48" r="3.5"/><circle cx="60" cy="48" r="3.5"/></g><ellipse class="talk" cx="50" cy="66" rx="8" ry="2.5" fill="#7a1f1f"/>${judge?'<path d="M42 84h16l-4 22h-8z" fill="#fff"/>':''}</svg>`;
+function screen(html){clearInterval(timer);app.innerHTML=html;scrollTo(0,0)}
+function scene(i){return `<div class="scene s${i}">${man(WHO[i],i===2)}</div>`}
+function load(){try{return JSON.parse(localStorage.getItem('jj'))||[]}catch(e){return[]}}
+function home(){
+ const top=load().map((x,i)=>['🥇','🥈','🥉'][i]+' '+x[0].replace(/[<>&]/g,'')+': '+x[1]).join('<br>');
+ screen(scene(2)+`<div class="card">3 stages: 10, 8 and 6 questions. Get 60% to move up!</div><input id="nm" placeholder="Your name" maxlength="20"><button id="go">▶ Start the case</button>`+(top?`<div class="card"><b>Top scorers on this phone</b><br>${top}</div>`:''));
+ go.onclick=()=>{player=nm.value.trim()||'Player';s=score=0;intro()};
+}
+function intro(){n=right=streak=0;screen(scene(s)+`<div class="card"><h2>Stage ${s+1}: ${STAGES[s]}</h2>${WHO[s][0]} needs your help!</div><button id="go">Enter</button>`);go.onclick=ask}
+function ask(){
+ const [q,a,b,why]=Q[s][n].split('|');
+ const opts=Math.random()<.5?[a,b]:[b,a];
+ screen(`<p>Stage ${s+1} • Q${n+1}/${Q[s].length} • ⭐ ${score} • 🔥 ${streak}</p>`+scene(s)+`<div id="time"></div><div class="card"><b>${WHO[s][0]}:</b> ${q}</div>`+opts.map(o=>`<button class="opt">${o}</button>`).join('')+'<div id="out"></div>');
+ const bs=[...document.querySelectorAll('.opt')];
+ const answer=pick=>{
+  clearInterval(timer);const ok=pick===a,face=app.querySelector('svg');
+  if(ok){right++;streak++;score+=100+left*2+streak*10}else streak=0;
+  bs.forEach(x=>{x.disabled=true;if(x.textContent===a)x.className='good';else if(x.textContent===pick)x.className='bad'});
+  face.classList.add(ok?'jump':'shake');
+  out.innerHTML=`<div class="card">${ok?'🎉 Super!':pick?'😬 Oops!':'⏰ Time up!'} ${why}</div><button id="nx">Next ➜</button>`;
+  nx.onclick=()=>{++n<Q[s].length?ask():result()};nx.scrollIntoView({block:'end'});
+ };
+ bs.forEach(x=>x.onclick=()=>answer(x.textContent));
+ left=30;time.style.width='100%';
+ timer=setInterval(()=>{left--;time.style.width=left/.3+'%';if(!left)answer('')},1000);
+}
+function result(){
+ const pass=right>=need(),last=s===2;
+ if(pass&&!last){screen(scene(s)+`<div class="card"><h2>Stage cleared! ${right}/${Q[s].length}</h2></div><button id="go">Next stage</button>`);go.onclick=()=>{s++;intro()};return}
+ try{localStorage.setItem('jj',JSON.stringify([...load(),[player,score]].sort((x,y)=>y[1]-x[1]).slice(0,3)))}catch(e){}
+ screen(scene(2)+`<div class="card"><h2>${pass?'🏆 Case closed!':'Stage not cleared: '+right+'/'+Q[s].length}</h2>Score: ${score}</div>`+(pass?'<button id="cert">📜 Get my certificate</button>':'')+'<button id="go">Play again</button>');
+ go.onclick=home;
+ if(pass)cert.onclick=award;
+}
+function award(){
+ const c=document.createElement('canvas');c.width=1000;c.height=700;const g=c.getContext('2d');
+ g.fillStyle='#fff8e1';g.fillRect(0,0,1000,700);g.lineWidth=14;g.strokeStyle='#7a3e22';g.strokeRect(30,30,940,640);
+ g.fillStyle='#222';g.textAlign='center';
+ [['🏆 Certificate of Victory',56,160],['awarded to',32,250],[player,64,340],['for winning all 3 stages of Justice Junction',32,430],['Score: '+score,40,500],['Game designed by '+MAKER,26,610]].forEach(([t,z,y])=>{g.font=z+'px cursive';g.fillText(t,500,y,900)});
+ const a=document.createElement('a');a.href=c.toDataURL();a.download='certificate.png';a.click();
+}
+home();
+</script>
+</body>
+</html>
